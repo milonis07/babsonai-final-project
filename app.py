@@ -57,35 +57,42 @@ def _(mo):
 def _(mo):
     ai_heading = mo.md("## Ask with AI")
     prompt_examples = mo.md(
-        "Try a request such as: "
-        "**Show active LLM projects with overdue tasks**, "
-        "**Show paused projects**, or "
-        "**Show open tasks in data pipeline projects**."
+        "Choose a request below or write your own:"
     )
-    filter_mode = mo.ui.radio(
-        options=["Manual filters", "AI request"],
-        value="Manual filters",
-        label="How to filter",
-    )
+    prompt_active = mo.ui.run_button(label="Active LLM projects with overdue tasks")
+    prompt_paused = mo.ui.run_button(label="Paused projects")
+    prompt_open = mo.ui.run_button(label="Open tasks in data pipeline projects")
     request_text = mo.ui.text_area(
-        value="Show active LLM projects with overdue tasks",
+        value="",
         label="Describe the projects and tasks you want",
         rows=2,
     )
     ai_button = mo.ui.run_button(label="Apply AI request")
-    ai_heading, prompt_examples, filter_mode, request_text, ai_button
-    return ai_button, ai_heading, filter_mode, prompt_examples, request_text
+    clear_ai = mo.ui.run_button(label="Return to manual filters")
+    ai_heading, prompt_examples, prompt_active, prompt_paused, prompt_open, request_text, ai_button, clear_ai
+    return ai_button, ai_heading, clear_ai, prompt_active, prompt_examples, prompt_open, prompt_paused, request_text
 
 
 @app.cell
-def _(ai_button, json, mo, os, requests, request_text):
+def _(ai_button, clear_ai, json, mo, os, prompt_active, prompt_open, prompt_paused, requests, request_text):
     ai_status = "all"
     ai_category = "all"
     ai_due = "all"
     ai_state = "ready"
     ai_message = "Type a request, then select Apply AI request."
 
-    if ai_button.value:
+    request = request_text.value
+    if prompt_active.value:
+        request = "Show active LLM projects with overdue tasks"
+    elif prompt_paused.value:
+        request = "Show paused projects"
+    elif prompt_open.value:
+        request = "Show open tasks in data pipeline projects"
+
+    if clear_ai.value:
+        ai_state = "ready"
+        ai_message = "Manual filters are active."
+    elif ai_button.value or prompt_active.value or prompt_paused.value or prompt_open.value:
         api_key = os.getenv("OPENROUTER_API_KEY")
         if not api_key:
             ai_state = "error"
@@ -97,7 +104,7 @@ def _(ai_button, json, mo, os, requests, request_text):
                 "category must be all, LLM app, data pipeline, or internal tool. "
                 "due must be all, open, or overdue. "
                 "Use the user's words to choose values. "
-                "Request: " + request_text.value
+                "Request: " + request
             )
             try:
                 response = requests.post(
@@ -133,8 +140,7 @@ def _(ai_button, json, mo, os, requests, request_text):
                     "AI found: "
                     + ai_status + " status, "
                     + ai_category + " category, "
-                    + ai_due + " tasks. "
-                    + "Select AI request above to apply these filters."
+                    + ai_due + " tasks. These filters are now applied."
                 )
             except (requests.RequestException, KeyError, json.JSONDecodeError, ValueError):
                 ai_state = "error"
@@ -152,8 +158,8 @@ def _(ai_button, json, mo, os, requests, request_text):
 
 
 @app.cell
-def _(ai_category, ai_due, ai_state, ai_status, category_filter, due_filter, filter_mode, status_filter):
-    if filter_mode.value == "AI request" and ai_state == "success":
+def _(ai_category, ai_due, ai_state, ai_status, category_filter, due_filter, status_filter):
+    if ai_state == "success":
         status_value = ai_status
         category_value = ai_category
         due_value = ai_due
