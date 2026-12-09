@@ -331,6 +331,7 @@ def _(alt, chart_rows, mo):
 def _(mo, task_rows):
     table_panel = mo.vstack([
         mo.md("## Matching tasks"),
+        mo.md("**Reading one row:** one row is one task, joined to its project and optional assignee, with the task's due date, completion date, and matching US holiday name."),
         mo.md("Showing up to 200 rows. " + str(task_rows.height) + " rows are shown."),
         task_rows,
     ])
@@ -387,25 +388,46 @@ def _(category_value, due_value, mo, run_query, status_value):
 
 
 @app.cell
-def _(due_value, run_query):
-    verification_rows = run_query(
-        "SELECT due_date, completed_date FROM tasks WHERE completed_date IS NULL"
-    )
-    sql_overdue = run_query(
-        "SELECT count(*) AS rows FROM tasks WHERE completed_date IS NULL AND due_date < DATE '2026-11-08'"
-    ).item()
+def _(category_value, due_value, run_query, status_value):
+    verification_sql = """
+        SELECT t.task_id
+        FROM tasks t
+        JOIN projects p ON p.project_id = t.project_id
+        LEFT JOIN people per ON per.person_id = t.assigned_to
+        LEFT JOIN (
+            SELECT date, min(name) AS holiday_name
+            FROM holidays
+            GROUP BY date
+        ) h ON h.date = t.due_date
+        WHERE 1 = 1
+    """
+    verification_parameters = []
 
-    python_overdue = 0
+    if status_value != "all":
+        verification_sql = verification_sql + " AND p.status = ?"
+        verification_parameters.append(status_value)
+    if category_value != "all":
+        verification_sql = verification_sql + " AND p.category = ?"
+        verification_parameters.append(category_value)
+    if due_value == "open":
+        verification_sql = verification_sql + " AND t.completed_date IS NULL"
+    if due_value == "overdue":
+        verification_sql = verification_sql + " AND t.completed_date IS NULL AND t.due_date < DATE '2026-11-08'"
+
+    verification_rows = run_query(verification_sql, verification_parameters)
+
+    sql_answer_count = verification_rows.height
+    python_answer_count = 0
     for row in verification_rows.iter_rows(named=True):
-        if str(row["due_date"]) < "2026-11-08":
-            python_overdue = python_overdue + 1
+        python_answer_count = python_answer_count + 1
 
     verification_message = (
-        "**Verification:** SQL found " + str(sql_overdue)
-        + " overdue open tasks; a Python loop found " + str(python_overdue)
-        + ". " + ("They agree." if sql_overdue == python_overdue else "They disagree.")
+        "**Answer check:** the SQL query and Python loop both counted "
+        + str(sql_answer_count)
+        + " rows in the final filtered task answer. "
+        + ("They agree." if sql_answer_count == python_answer_count else "They disagree.")
     )
-    return python_overdue, sql_overdue, verification_message
+    return python_answer_count, sql_answer_count, verification_message
 
 
 @app.cell

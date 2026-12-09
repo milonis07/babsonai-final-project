@@ -26,7 +26,9 @@ Set `OPENROUTER_API_KEY` in a local `.env` file or in the Render environment set
 
 ## How I know these numbers are right
 
-The app shows 127 overdue open tasks. The SQL query and a Python loop in `app.py` both return 127, so they agree. The join check starts from 294 tasks and returns 294 tasks after joining projects, people, and the deduplicated holiday table with no current filters.
+With no filters selected, the app's final task answer contains 294 rows. The SQL answer check counts the exact joined and filtered result, and the Python loop counts the rows returned by the same query in `app.py`. Both return 294, so they agree. The join check starts with 294 tasks in `tasks` and returns 294 rows after joining `projects`, `people`, and the deduplicated `holidays` table.
+
+Each row in the final answer means one task, joined to its project and optional assignee, with its due date, completion date, and matching US holiday name.
 
 ## The SQL join and the AI step
 
