@@ -6,25 +6,321 @@ app = marimo.App(width="medium")
 
 @app.cell
 def _():
-    return
+    import os
+    import json
 
-
-@app.cell
-def _():
+    import altair as alt
+    import duckdb
     import marimo as mo
+    import polars as pl
+    import requests
+    from dotenv import load_dotenv
 
-    return (mo,)
+    load_dotenv()
+
+    return alt, duckdb, json, mo, os, pl, requests
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Name: BabsonAI Project Dashboard
+# BabsonAI Project Dashboard
 
-    Question: Show active LLM projects with overdue tasks.
-    """)
+Choose a project status and category, or type a plain-English request.
+""")
     return
 
 
-if __name__ == "__main__":
-    app.run()
+@app.cell
+def _(mo):
+    status_filter = mo.ui.dropdown(
+        options=["all", "active", "planned", "paused", "done"],
+        value="all",
+        label="Project status",
+    )
+    category_filter = mo.ui.dropdown(
+        options=["all", "LLM app", "data pipeline", "internal tool"],
+        value="all",
+        label="Project category",
+    )
+    due_filter = mo.ui.dropdown(
+        options=["all", "open", "overdue"],
+        value="all",
+        label="Task condition",
+    )
+    status_filter, category_filter, due_filter
+    return category_filter, due_filter, status_filter
+
+
+@app.cell
+def _(mo):
+    request_text = mo.ui.text_area(
+        value="Show active LLM projects with overdue tasks",
+        label="Describe the projects and tasks you want",
+        rows=3,
+    )
+    ai_button = mo.ui.run_button(label="Interpret with AI")
+    request_text, ai_button
+    return ai_button, request_text
+
+
+@app.cell
+def _(ai_button, json, mo, os, requests, request_text):
+    ai_status = "all"
+    ai_category = "all"
+    ai_due = "all"
+    ai_message = "AI has not interpreted this request yet."
+
+    if ai_button.value:
+        api_key = os.getenv("OPENROUTER_API_KEY")
+        if not api_key:
+            ai_message = "Set OPENROUTER_API_KEY to use the AI step."
+        else:
+            prompt = (
+                "Return only JSON with keys status, category, and due. "
+                "status must be all, active, planned, paused, or done. "
+                "category must be all, LLM app, data pipeline, or internal tool. "
+                "due must be all, open, or overdue. "
+                "Use the user's words to choose values. "
+                "Request: " + request_text.value
+            )
+            try:
+                response = requests.post(
+                    "https://openrouter.ai/api/v1/chat/completions",
+                    headers={
+                        "Authorization": "Bearer " + api_key,
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": "openrouter/auto",
+                        "messages": [{"role": "user", "content": prompt}],
+                        "temperature": 0,
+                    },
+                    timeout=30,
+                )
+                response.raise_for_status()
+                content = response.json()["choices"][0]["message"]["content"]
+                parsed = json.loads(content)
+
+                status_options = ["all", "active", "planned", "paused", "done"]
+                category_options = ["all", "LLM app", "data pipeline", "internal tool"]
+                due_options = ["all", "open", "overdue"]
+
+                if parsed.get("status") in status_options:
+                    ai_status = parsed["status"]
+                if parsed.get("category") in category_options:
+                    ai_category = parsed["category"]
+                if parsed.get("due") in due_options:
+                    ai_due = parsed["due"]
+
+                ai_message = (
+                    "AI interpreted the request as "
+                    + ai_status + " / " + ai_category + " / " + ai_due + "."
+                )
+            except (requests.RequestException, KeyError, json.JSONDecodeError, ValueError) as error:
+                ai_message = "AI could not interpret the request. Manual filters are unchanged."
+
+    mo.md(ai_message)
+    return ai_category, ai_due, ai_message, ai_status
+
+
+@app.cell
+def _(ai_category, ai_due, ai_status, category_filter, due_filter, status_filter):
+    status_value = ai_status if ai_status != "all" else status_filter.value
+    category_value = ai_category if ai_category != "all" else category_filter.value
+    due_value = ai_due if ai_due != "all" else due_filter.value
+
+    if ai_status == "all" and ai_category == "all" and ai_due == "all":
+        status_value = status_filter.value
+        category_value = category_filter.value
+        due_value = due_filter.value
+
+    return category_value, due_value, status_value
+
+
+@app.cell
+def _(database, duckdb):
+    def run_query(sql, parameters=None):
+        with duckdb.connect(database, read_only=True) as connection:
+            if parameters:
+                cursor = connection.execute(sql, parameters)
+            else:
+                cursor = connection.execute(sql)
+            return cursor.pl()
+
+    return (run_query,)
+
+
+@app.cell
+def _(mo):
+    database = mo.notebook_dir() / "db" / "database.duckdb"
+    return (database,)
+
+
+@app.cell
+def _(category_value, database, due_value, run_query, status_value):
+    task_sql = """
+        SELECT
+            t.task_id,
+            p.name AS project_name,
+            p.status AS project_status,
+            p.category AS project_category,
+            t.description,
+            t.assigned_to,
+            per.first_name || ' ' || per.last_name AS assignee,
+            t.due_date,
+            t.completed_date,
+            h.holiday_name
+        FROM tasks t
+        JOIN projects p ON p.project_id = t.project_id
+        LEFT JOIN people per ON per.person_id = t.assigned_to
+        LEFT JOIN (
+            SELECT date, min(name) AS holiday_name
+            FROM holidays
+            GROUP BY date
+        ) h ON h.date = t.due_date
+        WHERE 1 = 1
+    """
+    task_parameters = []
+
+    if status_value != "all":
+        task_sql = task_sql + " AND p.status = ?"
+        task_parameters.append(status_value)
+    if category_value != "all":
+        task_sql = task_sql + " AND p.category = ?"
+        task_parameters.append(category_value)
+    if due_value == "open":
+        task_sql = task_sql + " AND t.completed_date IS NULL"
+    if due_value == "overdue":
+        task_sql = task_sql + " AND t.completed_date IS NULL AND t.due_date < DATE '2026-11-08'"
+
+    task_sql = task_sql + " ORDER BY t.due_date, t.task_id LIMIT 200"
+    task_rows = run_query(task_sql, task_parameters)
+
+    return task_rows
+
+
+@app.cell
+def _(category_value, due_value, run_query, status_value):
+    chart_sql = """
+        SELECT
+            p.name AS project_name,
+            count(*) AS task_count
+        FROM tasks t
+        JOIN projects p ON p.project_id = t.project_id
+        LEFT JOIN people per ON per.person_id = t.assigned_to
+        LEFT JOIN (
+            SELECT date, min(name) AS holiday_name
+            FROM holidays
+            GROUP BY date
+        ) h ON h.date = t.due_date
+        WHERE 1 = 1
+    """
+    chart_parameters = []
+
+    if status_value != "all":
+        chart_sql = chart_sql + " AND p.status = ?"
+        chart_parameters.append(status_value)
+    if category_value != "all":
+        chart_sql = chart_sql + " AND p.category = ?"
+        chart_parameters.append(category_value)
+    if due_value == "open":
+        chart_sql = chart_sql + " AND t.completed_date IS NULL"
+    if due_value == "overdue":
+        chart_sql = chart_sql + " AND t.completed_date IS NULL AND t.due_date < DATE '2026-11-08'"
+
+    chart_sql = chart_sql + " GROUP BY p.name ORDER BY task_count DESC, p.name LIMIT 15"
+    chart_rows = run_query(chart_sql, chart_parameters)
+
+    return chart_rows
+
+
+@app.cell
+def _(alt, chart_rows, mo):
+    chart = alt.Chart(chart_rows).mark_bar().encode(
+        x=alt.X("task_count:Q", title="Matching tasks"),
+        y=alt.Y("project_name:N", sort="-x", title="Project"),
+        tooltip=["project_name", "task_count"],
+    ).properties(height=330)
+
+    mo.vstack([mo.md("## Matching tasks by project"), chart])
+    return (chart,)
+
+
+@app.cell
+def _(mo, task_rows):
+    mo.vstack([
+        mo.md("## Matching tasks"),
+        mo.md("Showing up to 200 rows. " + str(task_rows.height) + " rows are shown."),
+        task_rows,
+    ])
+    return
+
+
+@app.cell
+def _(category_value, due_value, mo, run_query, status_value):
+    before_join = run_query("SELECT count(*) AS rows FROM tasks").item()
+
+    count_sql = """
+        SELECT count(*) AS rows
+        FROM tasks t
+        JOIN projects p ON p.project_id = t.project_id
+        LEFT JOIN people per ON per.person_id = t.assigned_to
+        LEFT JOIN (
+            SELECT date, min(name) AS holiday_name
+            FROM holidays
+            GROUP BY date
+        ) h ON h.date = t.due_date
+        WHERE 1 = 1
+    """
+    count_parameters = []
+
+    if status_value != "all":
+        count_sql = count_sql + " AND p.status = ?"
+        count_parameters.append(status_value)
+    if category_value != "all":
+        count_sql = count_sql + " AND p.category = ?"
+        count_parameters.append(category_value)
+    if due_value == "open":
+        count_sql = count_sql + " AND t.completed_date IS NULL"
+    if due_value == "overdue":
+        count_sql = count_sql + " AND t.completed_date IS NULL AND t.due_date < DATE '2026-11-08'"
+
+    after_join = run_query(count_sql, count_parameters).item()
+
+    mo.md(
+        "**Join check:** before joining `tasks` to projects, people, and holidays: "
+        + str(before_join)
+        + " rows; after the join with the current filters: "
+        + str(after_join)
+        + " rows."
+    )
+    return after_join, before_join
+
+
+@app.cell
+def _(due_value, run_query):
+    verification_rows = run_query(
+        "SELECT due_date, completed_date FROM tasks WHERE completed_date IS NULL"
+    )
+    sql_overdue = run_query(
+        "SELECT count(*) AS rows FROM tasks WHERE completed_date IS NULL AND due_date < DATE '2026-11-08'"
+    ).item()
+
+    python_overdue = 0
+    for row in verification_rows.iter_rows(named=True):
+        if str(row["due_date"]) < "2026-11-08":
+            python_overdue = python_overdue + 1
+
+    verification_message = (
+        "**Verification:** SQL found " + str(sql_overdue)
+        + " overdue open tasks; a Python loop found " + str(python_overdue)
+        + ". " + ("They agree." if sql_overdue == python_overdue else "They disagree.")
+    )
+    return python_overdue, sql_overdue, verification_message
+
+
+@app.cell
+def _(mo, verification_message):
+    mo.md(verification_message)
+    return

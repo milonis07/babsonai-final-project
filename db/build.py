@@ -79,6 +79,7 @@ def _(duckdb, mo, pl):
     assignment_rows = pl.read_csv(data_dir / "assignments.csv", try_parse_dates=True)
     task_rows = pl.read_csv(data_dir / "tasks.csv", try_parse_dates=True)
     expense_rows = pl.read_csv(data_dir / "expenses.csv", try_parse_dates=True)
+    holiday_rows = pl.read_csv(data_dir / "holidays.csv", try_parse_dates=True)
 
     database.unlink(missing_ok=True)
 
@@ -137,6 +138,15 @@ def _(duckdb, mo, pl):
                 note          VARCHAR
             )
         """)
+        _con.execute("""
+            CREATE TABLE holidays (
+                date         DATE NOT NULL,
+                name         VARCHAR NOT NULL,
+                local_name   VARCHAR NOT NULL,
+                country_code VARCHAR NOT NULL,
+                types        VARCHAR NOT NULL
+            )
+        """)
 
         for _row in people_rows.iter_rows(named=True):
             _con.execute(
@@ -156,6 +166,7 @@ def _(duckdb, mo, pl):
         _con.execute("INSERT INTO assignments SELECT * FROM assignment_rows")
         _con.execute("INSERT INTO tasks SELECT * FROM task_rows")
         _con.execute("INSERT INTO expenses SELECT * FROM expense_rows")
+        _con.execute("INSERT INTO holidays SELECT * FROM holiday_rows")
 
         _con.execute("""
             CREATE VIEW project_status AS
