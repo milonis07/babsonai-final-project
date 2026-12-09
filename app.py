@@ -54,14 +54,19 @@ def _(mo):
 
 @app.cell
 def _(mo):
+    filter_mode = mo.ui.radio(
+        options=["Manual filters", "AI request"],
+        value="Manual filters",
+        label="How to filter",
+    )
     request_text = mo.ui.text_area(
         value="Show active LLM projects with overdue tasks",
         label="Describe the projects and tasks you want",
-        rows=3,
+        rows=2,
     )
-    ai_button = mo.ui.run_button(label="Interpret with AI")
-    request_text, ai_button
-    return ai_button, request_text
+    ai_button = mo.ui.run_button(label="Apply AI request")
+    filter_mode, request_text, ai_button
+    return ai_button, filter_mode, request_text
 
 
 @app.cell
@@ -69,12 +74,14 @@ def _(ai_button, json, mo, os, requests, request_text):
     ai_status = "all"
     ai_category = "all"
     ai_due = "all"
-    ai_message = "AI has not interpreted this request yet."
+    ai_state = "ready"
+    ai_message = "Type a request, then select Apply AI request."
 
     if ai_button.value:
         api_key = os.getenv("OPENROUTER_API_KEY")
         if not api_key:
-            ai_message = "Set OPENROUTER_API_KEY to use the AI step."
+            ai_state = "error"
+            ai_message = "The AI is unavailable because OPENROUTER_API_KEY is not configured. Use the manual filters instead."
         else:
             prompt = (
                 "Return only JSON with keys status, category, and due. "
@@ -113,24 +120,36 @@ def _(ai_button, json, mo, os, requests, request_text):
                 if parsed.get("due") in due_options:
                     ai_due = parsed["due"]
 
+                ai_state = "success"
                 ai_message = (
-                    "AI interpreted the request as "
-                    + ai_status + " / " + ai_category + " / " + ai_due + "."
+                    "AI found: "
+                    + ai_status + " status, "
+                    + ai_category + " category, "
+                    + ai_due + " tasks. "
+                    + "Select AI request above to apply these filters."
                 )
-            except (requests.RequestException, KeyError, json.JSONDecodeError, ValueError) as error:
-                ai_message = "AI could not interpret the request. Manual filters are unchanged."
+            except (requests.RequestException, KeyError, json.JSONDecodeError, ValueError):
+                ai_state = "error"
+                ai_message = "The AI could not interpret that request. Check the wording and try again, or use the manual filters."
 
-    mo.md(ai_message)
-    return ai_category, ai_due, ai_message, ai_status
+    if ai_state == "success":
+        ai_output = mo.callout(mo.md(ai_message), kind="success")
+    elif ai_state == "error":
+        ai_output = mo.callout(mo.md(ai_message), kind="danger")
+    else:
+        ai_output = mo.callout(mo.md(ai_message), kind="neutral")
+
+    ai_output
+    return ai_category, ai_due, ai_message, ai_status, ai_state
 
 
 @app.cell
-def _(ai_category, ai_due, ai_status, category_filter, due_filter, status_filter):
-    status_value = ai_status if ai_status != "all" else status_filter.value
-    category_value = ai_category if ai_category != "all" else category_filter.value
-    due_value = ai_due if ai_due != "all" else due_filter.value
-
-    if ai_status == "all" and ai_category == "all" and ai_due == "all":
+def _(ai_category, ai_due, ai_state, ai_status, category_filter, due_filter, filter_mode, status_filter):
+    if filter_mode.value == "AI request" and ai_state == "success":
+        status_value = ai_status
+        category_value = ai_category
+        due_value = ai_due
+    else:
         status_value = status_filter.value
         category_value = category_filter.value
         due_value = due_filter.value
