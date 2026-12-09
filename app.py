@@ -102,9 +102,9 @@ def _(mo):
     ai_panel = mo.vstack([
         ai_heading,
         prompt_examples,
-        mo.hstack([prompt_active, prompt_paused, prompt_open], wrap=True),
+        mo.hstack([prompt_active, prompt_paused, prompt_open], justify="start", gap=0.25, wrap=True),
         request_text,
-        mo.hstack([ai_button, clear_ai], justify="start", wrap=True),
+        mo.hstack([ai_button, clear_ai], justify="start", gap=0.25, wrap=True),
     ])
     mo.style(
         ai_panel,
