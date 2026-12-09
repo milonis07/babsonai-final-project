@@ -16,7 +16,7 @@ def _():
     import requests
     from dotenv import load_dotenv
 
-    load_dotenv()
+    _ = load_dotenv()
 
     return alt, duckdb, json, mo, os, pl, requests
 
@@ -26,7 +26,7 @@ def _(mo):
     mo.md(r"""
 # BabsonAI Project Dashboard
 
-Choose a project status and category, or type a plain-English request.
+Filter projects and tasks, or describe the result you need.
 """)
     return
 
@@ -49,7 +49,11 @@ def _(mo):
         value="all",
         label="Task condition",
     )
-    manual_heading, status_filter, category_filter, due_filter
+    manual_panel = mo.vstack([
+        manual_heading,
+        mo.hstack([status_filter, category_filter, due_filter], widths=[1, 1, 1], wrap=True),
+    ])
+    manual_panel
     return category_filter, due_filter, manual_heading, status_filter
 
 
@@ -69,7 +73,14 @@ def _(mo):
     )
     ai_button = mo.ui.run_button(label="Apply AI request")
     clear_ai = mo.ui.run_button(label="Return to manual filters")
-    ai_heading, prompt_examples, prompt_active, prompt_paused, prompt_open, request_text, ai_button, clear_ai
+    ai_panel = mo.vstack([
+        ai_heading,
+        prompt_examples,
+        mo.hstack([prompt_active, prompt_paused, prompt_open], wrap=True),
+        request_text,
+        mo.hstack([ai_button, clear_ai], justify="start", wrap=True),
+    ])
+    ai_panel
     return ai_button, ai_heading, clear_ai, prompt_active, prompt_examples, prompt_open, prompt_paused, request_text
 
 
@@ -270,11 +281,17 @@ def _(category_value, due_value, run_query, status_value):
 
 @app.cell
 def _(alt, chart_rows, mo):
-    chart = alt.Chart(chart_rows).mark_bar().encode(
-        x=alt.X("task_count:Q", title="Matching tasks"),
-        y=alt.Y("project_name:N", sort="-x", title="Project"),
-        tooltip=["project_name", "task_count"],
-    ).properties(height=330)
+    chart = alt.Chart(chart_rows).mark_bar(cornerRadiusEnd=3).encode(
+        x=alt.X("task_count:Q", title="Matching tasks", axis=alt.Axis(grid=True)),
+        y=alt.Y("project_name:N", sort="-x", title=None),
+        tooltip=[alt.Tooltip("project_name:N", title="Project"), alt.Tooltip("task_count:Q", title="Tasks")],
+        color=alt.value("#17795c"),
+    ).properties(height=300).configure_view(stroke=None).configure_axis(
+        labelFontSize=12,
+        titleFontSize=12,
+        labelColor="#667085",
+        titleColor="#667085",
+    )
 
     mo.vstack([mo.md("## Matching tasks by project"), chart])
     return (chart,)
