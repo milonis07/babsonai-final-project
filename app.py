@@ -57,9 +57,10 @@ def _(mo):
         value="all",
         label="Task condition",
     )
+    clear_filter = mo.ui.run_button(label="Clear filters")
     manual_panel = mo.vstack([
         manual_heading,
-        mo.hstack([status_filter, category_filter, due_filter], widths=[1, 1, 1], wrap=True),
+        mo.hstack([status_filter, category_filter, due_filter, clear_filter], widths=[1, 1, 1, 1], wrap=True),
     ])
     mo.style(
         manual_panel,
@@ -69,7 +70,17 @@ def _(mo):
         padding="18px",
         margin="0 0 12px",
     )
-    return category_filter, due_filter, manual_heading, status_filter
+    return category_filter, clear_filter, due_filter, manual_heading, status_filter
+
+
+@app.cell
+def _(clear_filter, mo):
+    if clear_filter.value:
+        clear_output = mo.callout(mo.md("All filters have been cleared."), kind="success")
+    else:
+        clear_output = mo.md("")
+    clear_output
+    return
 
 
 @app.cell
@@ -107,7 +118,7 @@ def _(mo):
 
 
 @app.cell
-def _(ai_button, clear_ai, json, mo, os, prompt_active, prompt_open, prompt_paused, requests, request_text):
+def _(ai_button, clear_ai, clear_filter, json, mo, os, prompt_active, prompt_open, prompt_paused, requests, request_text):
     ai_status = "all"
     ai_category = "all"
     ai_due = "all"
@@ -122,7 +133,10 @@ def _(ai_button, clear_ai, json, mo, os, prompt_active, prompt_open, prompt_paus
     elif prompt_open.value:
         request = "Show open tasks in data pipeline projects"
 
-    if clear_ai.value:
+    if clear_filter.value:
+        ai_state = "ready"
+        ai_message = "All filters are cleared."
+    elif clear_ai.value:
         ai_state = "ready"
         ai_message = "Manual filters are active."
     elif ai_button.value or prompt_active.value or prompt_paused.value or prompt_open.value:
@@ -191,8 +205,12 @@ def _(ai_button, clear_ai, json, mo, os, prompt_active, prompt_open, prompt_paus
 
 
 @app.cell
-def _(ai_category, ai_due, ai_state, ai_status, category_filter, due_filter, status_filter):
-    if ai_state == "success":
+def _(ai_category, ai_due, ai_state, ai_status, category_filter, clear_filter, due_filter, status_filter):
+    if clear_filter.value:
+        status_value = "all"
+        category_value = "all"
+        due_value = "all"
+    elif ai_state == "success":
         status_value = ai_status
         category_value = ai_category
         due_value = ai_due
