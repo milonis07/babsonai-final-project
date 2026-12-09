@@ -23,11 +23,19 @@ def _():
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(r"""
+    header = mo.md(r"""
 # BabsonAI Project Dashboard
 
 Filter projects and tasks, or describe the result you need.
 """)
+    mo.style(
+        header,
+        background="#eaf2ed",
+        border_left="5px solid #276a50",
+        border_radius="8px",
+        padding="22px 24px",
+        margin="0 0 20px",
+    )
     return
 
 
@@ -53,7 +61,14 @@ def _(mo):
         manual_heading,
         mo.hstack([status_filter, category_filter, due_filter], widths=[1, 1, 1], wrap=True),
     ])
-    manual_panel
+    mo.style(
+        manual_panel,
+        background="#ffffff",
+        border="1px solid #dbe2de",
+        border_radius="8px",
+        padding="18px",
+        margin="0 0 12px",
+    )
     return category_filter, due_filter, manual_heading, status_filter
 
 
@@ -80,7 +95,14 @@ def _(mo):
         request_text,
         mo.hstack([ai_button, clear_ai], justify="start", wrap=True),
     ])
-    ai_panel
+    mo.style(
+        ai_panel,
+        background="#f7faf8",
+        border="1px solid #dbe2de",
+        border_radius="8px",
+        padding="18px",
+        margin="0 0 20px",
+    )
     return ai_button, ai_heading, clear_ai, prompt_active, prompt_examples, prompt_open, prompt_paused, request_text
 
 
@@ -293,17 +315,33 @@ def _(alt, chart_rows, mo):
         titleColor="#667085",
     )
 
-    mo.vstack([mo.md("## Matching tasks by project"), chart])
+    chart_panel = mo.vstack([mo.md("## Matching tasks by project"), chart])
+    mo.style(
+        chart_panel,
+        background="#ffffff",
+        border="1px solid #dbe2de",
+        border_radius="8px",
+        padding="18px",
+        margin="0 0 12px",
+    )
     return (chart,)
 
 
 @app.cell
 def _(mo, task_rows):
-    mo.vstack([
+    table_panel = mo.vstack([
         mo.md("## Matching tasks"),
         mo.md("Showing up to 200 rows. " + str(task_rows.height) + " rows are shown."),
         task_rows,
     ])
+    mo.style(
+        table_panel,
+        background="#ffffff",
+        border="1px solid #dbe2de",
+        border_radius="8px",
+        padding="18px",
+        overflow="hidden",
+    )
     return
 
 
