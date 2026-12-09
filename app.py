@@ -33,6 +33,7 @@ Choose a project status and category, or type a plain-English request.
 
 @app.cell
 def _(mo):
+    manual_heading = mo.md("## Manual filters")
     status_filter = mo.ui.dropdown(
         options=["all", "active", "planned", "paused", "done"],
         value="all",
@@ -48,12 +49,19 @@ def _(mo):
         value="all",
         label="Task condition",
     )
-    status_filter, category_filter, due_filter
-    return category_filter, due_filter, status_filter
+    manual_heading, status_filter, category_filter, due_filter
+    return category_filter, due_filter, manual_heading, status_filter
 
 
 @app.cell
 def _(mo):
+    ai_heading = mo.md("## Ask with AI")
+    prompt_examples = mo.md(
+        "Try a request such as: "
+        "**Show active LLM projects with overdue tasks**, "
+        "**Show paused projects**, or "
+        "**Show open tasks in data pipeline projects**."
+    )
     filter_mode = mo.ui.radio(
         options=["Manual filters", "AI request"],
         value="Manual filters",
@@ -65,8 +73,8 @@ def _(mo):
         rows=2,
     )
     ai_button = mo.ui.run_button(label="Apply AI request")
-    filter_mode, request_text, ai_button
-    return ai_button, filter_mode, request_text
+    ai_heading, prompt_examples, filter_mode, request_text, ai_button
+    return ai_button, ai_heading, filter_mode, prompt_examples, request_text
 
 
 @app.cell
