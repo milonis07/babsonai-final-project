@@ -313,7 +313,7 @@ def _(category_value, due_value, run_query, status_value):
     if due_value == "overdue":
         chart_sql = chart_sql + " AND t.completed_date IS NULL AND t.due_date < DATE '2026-11-08'"
 
-    chart_sql = chart_sql + " GROUP BY p.name ORDER BY task_count DESC, p.name LIMIT 15"
+    chart_sql = chart_sql + " GROUP BY p.name ORDER BY task_count DESC, p.name LIMIT 8"
     chart_rows = run_query(chart_sql, chart_parameters)
 
     return chart_rows
@@ -326,7 +326,7 @@ def _(alt, chart_rows, mo):
         y=alt.Y("project_name:N", sort="-x", title=None),
         tooltip=[alt.Tooltip("project_name:N", title="Project"), alt.Tooltip("task_count:Q", title="Tasks")],
         color=alt.value("#17795c"),
-    ).properties(height=300).configure_view(stroke=None).configure_axis(
+    ).properties(height=220, width="container").configure_view(stroke=None).configure_axis(
         labelFontSize=12,
         titleFontSize=12,
         labelColor="#667085",
@@ -339,8 +339,10 @@ def _(alt, chart_rows, mo):
         background="#ffffff",
         border="1px solid #dbe2de",
         border_radius="8px",
-        padding="18px",
+        padding="16px 18px",
         margin="0 0 12px",
+        height="290px",
+        overflow="hidden",
     )
     return (chart,)
 
