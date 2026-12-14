@@ -460,5 +460,6 @@ def _(category_value, due_value, run_query, status_value):
 
 @app.cell
 def _(mo, verification_message):
+    mo.md("## Verification: SQL count and Python loop")
     mo.md(verification_message)
     return
