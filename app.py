@@ -161,7 +161,7 @@ def _(ai_button, clear_ai, clear_filter, json, mo, os, prompt_active, prompt_ope
                         "Content-Type": "application/json",
                     },
                     json={
-                        "model": "openrouter/auto",
+                        "model": "deepseek/deepseek-v4.1-flash-1017",
                         "messages": [{"role": "user", "content": prompt}],
                         "temperature": 0,
                     },
