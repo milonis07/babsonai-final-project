@@ -8,7 +8,7 @@ The existing BabsonAI Labs database will provide the `projects`, `people`, `assi
 
 The SQL answer will come primarily from `tasks` joined to `projects` by `project_id`, and to `people` by `assigned_to`, so the interface can show each task with its project and assignee. It will also join `tasks` to `holidays` on `due_date` to mark tasks due on public holidays.
 
-The AI step will send the user's sentence to an OpenRouter model and ask for structured filters: project status, project category, and due-date condition. The model's structured result will become values passed to parameterized SQL queries instead of being sent directly to SQL. This makes a plain-English request useful without requiring project managers to know the database.
+The AI step will send the user's sentence to an OpenRouter model and ask for structured filters: project status, project category, due-date condition, and assignment condition. The model's structured result will become values passed to parameterized SQL queries instead of being sent directly to SQL. This makes a plain-English request useful without requiring project managers to know the database.
 
 ## How to use it
 
