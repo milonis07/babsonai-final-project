@@ -26,11 +26,11 @@ Open the live link in a browser to use the product without installing anything. 
 
 ### Filter manually
 
-In **Manual filters**, choose a project status (`all`, `active`, `planned`, `paused`, or `done`), a category (`all`, `LLM app`, `data pipeline`, or `internal tool`), and a task condition (`all`, `open`, or `overdue`). `Open` means the task has no completion date. `Overdue` means it is still open and its due date is before November 8, 2026, the database's as-of date. Each choice filters the chart and task table. Select **Clear filters** to return the results to the unfiltered answer.
+In **Manual filters**, choose a project status (`all`, `active`, `planned`, `paused`, or `done`), a category (`all`, `LLM app`, `data pipeline`, or `internal tool`), and a task condition (`all`, `open`, `overdue`, or `holiday`). `Open` means the task has no completion date. `Overdue` means it is still open and its due date is before November 8, 2026, the database's as-of date. `Holiday` means the task's due date matches a US public holiday in the `holidays` table. Each choice filters the chart and task table. Select **Clear filters** to return the results to the unfiltered answer.
 
 ### Ask with AI
 
-Click one of the example requests to send it to OpenRouter and apply the returned filters immediately. For your own request, type a sentence in the text box and select **Apply AI request**. For example, ask for active LLM projects with overdue tasks, paused projects, or open tasks in data pipeline projects. The AI translates the sentence into a status, category, and task condition; the app checks those values and uses them as SQL parameters. **Return to manual filters** stops using the AI result and uses the dropdown choices again. If AI is unavailable, the status message explains why and manual filters still work.
+Click one of the example requests to send it to OpenRouter and apply the returned filters immediately. For your own request, type a sentence in the text box and select **Apply AI request**. Example requests include active LLM projects with overdue tasks, paused projects, open tasks in data pipeline projects, and tasks due on US holidays. The AI translates the sentence into a status, category, and task condition; the app checks those values and uses them as SQL parameters. **Return to manual filters** stops using the AI result and uses the dropdown choices again. If AI is unavailable, the status message explains why and manual filters still work.
 
 ### Read the results
 
@@ -62,4 +62,4 @@ The [AI step](app.py#L88-L220) sends the user's sentence to OpenRouter and asks 
 
 ## Going further
 
-The product integrates a public US-holiday API beside the BabsonAI Labs database. It compares task due dates with holiday dates and shows a holiday name for matching dates.
+I went further by making the public US-holiday table useful in the product: a user can filter for tasks due on a holiday manually or ask the AI for “tasks due on US holidays.” The SQL left-joins each task to the holiday table by due date, shows the matching holiday name in the task table, and filters the chart and table to matching tasks. The holiday table can contain repeated records for a date, so the join groups holidays by date and selects one name before joining; this keeps one task from becoming multiple result rows. In this dataset, 294 tasks are present before the join, and 17 tasks have due dates that match US holidays.

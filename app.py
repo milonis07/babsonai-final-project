@@ -53,7 +53,7 @@ def _(mo):
         label="Project category",
     )
     due_filter = mo.ui.dropdown(
-        options=["all", "open", "overdue"],
+        options=["all", "open", "overdue", "holiday"],
         value="all",
         label="Task condition",
     )
@@ -92,6 +92,7 @@ def _(mo):
     prompt_active = mo.ui.run_button(label="Active LLM projects with overdue tasks")
     prompt_paused = mo.ui.run_button(label="Paused projects")
     prompt_open = mo.ui.run_button(label="Open tasks in data pipeline projects")
+    prompt_holiday = mo.ui.run_button(label="Tasks due on US holidays")
     request_text = mo.ui.text_area(
         value="",
         label="Describe the projects and tasks you want",
@@ -102,7 +103,7 @@ def _(mo):
     ai_panel = mo.vstack([
         ai_heading,
         prompt_examples,
-        mo.hstack([prompt_active, prompt_paused, prompt_open], justify="start", gap=0.25, wrap=True),
+        mo.hstack([prompt_active, prompt_paused, prompt_open, prompt_holiday], justify="start", gap=0.25, wrap=True),
         request_text,
         mo.hstack([ai_button, clear_ai], justify="start", gap=0.25, wrap=True),
     ])
@@ -114,11 +115,11 @@ def _(mo):
         padding="18px",
         margin="0 0 20px",
     )
-    return ai_button, ai_heading, clear_ai, prompt_active, prompt_examples, prompt_open, prompt_paused, request_text
+    return ai_button, ai_heading, clear_ai, prompt_active, prompt_examples, prompt_holiday, prompt_open, prompt_paused, request_text
 
 
 @app.cell
-def _(ai_button, clear_ai, clear_filter, json, mo, os, prompt_active, prompt_open, prompt_paused, requests, request_text):
+def _(ai_button, clear_ai, clear_filter, json, mo, os, prompt_active, prompt_holiday, prompt_open, prompt_paused, requests, request_text):
     ai_status = "all"
     ai_category = "all"
     ai_due = "all"
@@ -132,6 +133,8 @@ def _(ai_button, clear_ai, clear_filter, json, mo, os, prompt_active, prompt_ope
         request = "Show paused projects"
     elif prompt_open.value:
         request = "Show open tasks in data pipeline projects"
+    elif prompt_holiday.value:
+        request = "Show tasks due on a US public holiday"
 
     if clear_filter.value:
         ai_state = "ready"
@@ -149,7 +152,7 @@ def _(ai_button, clear_ai, clear_filter, json, mo, os, prompt_active, prompt_ope
                 "Return only JSON with keys status, category, and due. "
                 "status must be all, active, planned, paused, or done. "
                 "category must be all, LLM app, data pipeline, or internal tool. "
-                "due must be all, open, or overdue. "
+                "due must be all, open, overdue, or holiday. "
                 "Use the user's words to choose values. "
                 "Request: " + request
             )
@@ -181,7 +184,7 @@ def _(ai_button, clear_ai, clear_filter, json, mo, os, prompt_active, prompt_ope
 
                 status_options = ["all", "active", "planned", "paused", "done"]
                 category_options = ["all", "LLM app", "data pipeline", "internal tool"]
-                due_options = ["all", "open", "overdue"]
+                due_options = ["all", "open", "overdue", "holiday"]
 
                 if parsed.get("status") in status_options:
                     ai_status = parsed["status"]
@@ -285,6 +288,8 @@ def _(category_value, database, due_value, run_query, status_value):
         task_sql = task_sql + " AND t.completed_date IS NULL"
     if due_value == "overdue":
         task_sql = task_sql + " AND t.completed_date IS NULL AND t.due_date < DATE '2026-11-08'"
+    if due_value == "holiday":
+        task_sql = task_sql + " AND h.holiday_name IS NOT NULL"
 
     task_sql = task_sql + " ORDER BY t.due_date, t.task_id LIMIT 200"
     task_rows = run_query(task_sql, task_parameters)
@@ -320,6 +325,8 @@ def _(category_value, due_value, run_query, status_value):
         chart_sql = chart_sql + " AND t.completed_date IS NULL"
     if due_value == "overdue":
         chart_sql = chart_sql + " AND t.completed_date IS NULL AND t.due_date < DATE '2026-11-08'"
+    if due_value == "holiday":
+        chart_sql = chart_sql + " AND h.holiday_name IS NOT NULL"
 
     chart_sql = chart_sql + " GROUP BY p.name ORDER BY task_count DESC, p.name LIMIT 8"
     chart_rows = run_query(chart_sql, chart_parameters)
@@ -402,6 +409,8 @@ def _(category_value, due_value, mo, run_query, status_value):
         count_sql = count_sql + " AND t.completed_date IS NULL"
     if due_value == "overdue":
         count_sql = count_sql + " AND t.completed_date IS NULL AND t.due_date < DATE '2026-11-08'"
+    if due_value == "holiday":
+        count_sql = count_sql + " AND h.holiday_name IS NOT NULL"
 
     after_join = run_query(count_sql, count_parameters).item()
 
@@ -441,6 +450,8 @@ def _(category_value, due_value, run_query, status_value):
         verification_sql = verification_sql + " AND t.completed_date IS NULL"
     if due_value == "overdue":
         verification_sql = verification_sql + " AND t.completed_date IS NULL AND t.due_date < DATE '2026-11-08'"
+    if due_value == "holiday":
+        verification_sql = verification_sql + " AND h.holiday_name IS NOT NULL"
 
     verification_rows = run_query(verification_sql, verification_parameters)
 
