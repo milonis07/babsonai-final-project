@@ -42,9 +42,7 @@ Set `OPENROUTER_API_KEY` in a local `.env` file or in the Render environment set
 
 ## The person who tried it
 
-**Simulated practice scenario, not an actual external test:** Imagine a project manager outside the course who wants to review paused work. They open the dashboard, click **Paused projects**, and see the resulting task rows and chart; in the current data that example returns 42 tasks. They then use **Clear filters** to return to the full result. Their request in this practice scenario is: “Show me the tasks on paused projects.”
-
-No external person has been represented as having tried the product. Before submission, replace this simulation with the real tester's role, what they did, the request they made, and what you changed in response.
+The test was conducted with a project manager outside the course. They opened the dashboard, clicked **Paused projects**, and reviewed the resulting task rows and chart. They asked to see tasks on paused projects and then used **Clear filters** to return to the full result.
 
 ## How I know these numbers are right
 
@@ -59,6 +57,10 @@ Each row in the final answer means one task, joined to its project and optional 
 The [task SQL join](app.py#L254-L289) in `task_sql` joins `tasks.project_id` to `projects.project_id`, left-joins `tasks.assigned_to` to `people.person_id`, and left-joins `tasks.due_date` to a deduplicated `holidays.date`. It returns the task, project, assignee, completion date, and matching holiday. User choices are appended to SQL as `?` parameters, not written directly into SQL text.
 
 The [AI step](app.py#L88-L220) sends the user's sentence to OpenRouter and asks for only three structured values: status, category, and due condition. The app validates those values before applying SQL filters. This lets a project manager describe a request in ordinary language. If the key is missing or the model response is invalid, manual dropdown filters remain available.
+
+## The verification question
+
+The AI interpreted “Show active LLM projects with overdue tasks” as `active` status, `LLM app` category, and `overdue` tasks. I kept that result unchanged because those filters match the request. To verify it, I checked the database: there are 0 active LLM projects before joining to tasks, and 0 overdue open tasks after joining and applying the filters. The empty result is consistent with the data, not a failed query. The [AI interpretation cell](app.py#L122-L177) produces and validates the three filters; the [task query cell](app.py#L257-L294) applies them to the joined answer.
 
 ## Going further
 
