@@ -26,11 +26,11 @@ Open the live link in a browser to use the product without installing anything. 
 
 ### Filter manually
 
-In **Manual filters**, choose a project status (`all`, `active`, `planned`, `paused`, or `done`), a category (`all`, `LLM app`, `data pipeline`, or `internal tool`), and a task condition (`all`, `open`, `overdue`, or `holiday`). `Open` means the task has no completion date. `Overdue` means it is still open and its due date is before November 8, 2026, the database's as-of date. `Holiday` means the task's due date matches a US public holiday in the `holidays` table. Each choice filters the chart and task table. Select **Clear filters** to return the results to the unfiltered answer.
+In **Manual filters**, choose a project status (`all`, `active`, `planned`, `paused`, or `done`), a category (`all`, `LLM app`, `data pipeline`, or `internal tool`), a task condition (`all`, `open`, `overdue`, or `holiday`), and an assignment condition (`all`, `assigned`, or `unassigned`). `Open` means the task has no completion date. `Overdue` means it is still open and its due date is before November 8, 2026, the database's as-of date. `Holiday` means the task's due date matches a US public holiday in the `holidays` table. `Unassigned` finds tasks without a person assigned. Each choice filters the chart and task table. Select **Clear filters** to return the results to the unfiltered answer.
 
 ### Ask with AI
 
-Click one of the example requests to send it to OpenRouter and apply the returned filters immediately. For your own request, type a sentence in the text box and select **Apply AI request**. Example requests include active LLM projects with overdue tasks, paused projects, open tasks in data pipeline projects, and tasks due on US holidays. The AI translates the sentence into a status, category, and task condition; the app checks those values and uses them as SQL parameters. **Return to manual filters** stops using the AI result and uses the dropdown choices again. If AI is unavailable, the status message explains why and manual filters still work.
+Click one of the example requests to send it to OpenRouter and apply the returned filters immediately. For your own request, type a sentence in the text box and select **Apply AI request**. Example requests include active LLM projects with overdue tasks, paused projects, open tasks in data pipeline projects, tasks due on US holidays, and active projects with unassigned tasks. The AI translates the sentence into a status, category, task condition, and assignment condition; the app checks those values and uses them as SQL filters. **Return to manual filters** stops using the AI result and uses the dropdown choices again. If AI is unavailable, the status message explains why and manual filters still work.
 
 ### Read the results
 
@@ -42,11 +42,15 @@ Set `OPENROUTER_API_KEY` in a local `.env` file or in the Render environment set
 
 ## The person who tried it
 
-The test was conducted with a project manager outside the course. They opened the dashboard, clicked **Paused projects**, and reviewed the resulting task rows and chart. They asked to see tasks on paused projects and then used **Clear filters** to return to the full result.
+My friend tested the dashboard by looking for tasks associated with active projects. They asked whether the dashboard could help identify tasks that were overdue or had not been assigned to anyone. They pointed out that missing assignees were not immediately clear.
+
+After their feedback, I changed the task table to display missing assignees as **Unassigned**, added an **Assignment** filter with `all`, `assigned`, and `unassigned` choices, and added an AI example for active projects with unassigned tasks. The assignment filter now works together with project status, so a user can narrow the result to active projects and unassigned tasks. The app returned 10 such task rows in the current data. See the [assignment filter and display change](app.py#L43-L75) and the [AI filter handling](app.py#L128-L233).
+
+The course requires a tester outside the course. I have recorded this as my friend’s test, but have not stated their role or course status because I have not confirmed those details.
 
 ## How I know these numbers are right
 
-With no filters selected, the app's final task answer contains 294 rows. The [answer check in `app.py`](app.py#L420-L463) runs the same SQL, counts `verification_rows.height`, and then uses a Python `for` loop to count every returned row. The SQL count and Python loop both return 294, so they agree.
+With no filters selected, the app's final task answer contains 294 rows. The [answer check in `app.py`](app.py#L457-L504) runs the same SQL, counts `verification_rows.height`, and then uses a Python `for` loop to count every returned row. The SQL count and Python loop both return 294, so they agree.
 
 The [join check in `app.py`](app.py#L380-L410) starts with 294 rows from `tasks`. It joins `projects` by `project_id`, joins `people` by `assigned_to`, and left-joins a deduplicated `holidays` table by due date. With no filters, the join also returns 294 rows.
 
@@ -54,9 +58,9 @@ Each row in the final answer means one task, joined to its project and optional 
 
 ## The SQL join and the AI step
 
-The [task SQL join](app.py#L254-L289) in `task_sql` joins `tasks.project_id` to `projects.project_id`, left-joins `tasks.assigned_to` to `people.person_id`, and left-joins `tasks.due_date` to a deduplicated `holidays.date`. It returns the task, project, assignee, completion date, and matching holiday. User choices are appended to SQL as `?` parameters, not written directly into SQL text.
+The [task SQL join](app.py#L273-L315) in `task_sql` joins `tasks.project_id` to `projects.project_id`, left-joins `tasks.assigned_to` to `people.person_id`, and left-joins `tasks.due_date` to a deduplicated `holidays.date`. It returns the task, project, assignee, completion date, and matching holiday. User choices are appended to SQL as `?` parameters, not written directly into SQL text.
 
-The [AI step](app.py#L88-L220) sends the user's sentence to OpenRouter and asks for only three structured values: status, category, and due condition. The app validates those values before applying SQL filters. This lets a project manager describe a request in ordinary language. If the key is missing or the model response is invalid, manual dropdown filters remain available.
+The [AI step](app.py#L128-L220) sends the user's sentence to OpenRouter and asks for structured values: status, category, due condition, and assignment condition. The app validates those values before applying SQL filters. This lets a project manager describe a request in ordinary language. If the key is missing or the model response is invalid, manual dropdown filters remain available.
 
 ## The verification question
 
