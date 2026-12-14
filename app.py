@@ -57,10 +57,15 @@ def _(mo):
         value="all",
         label="Task condition",
     )
+    assignment_filter = mo.ui.dropdown(
+        options=["all", "assigned", "unassigned"],
+        value="all",
+        label="Assignment",
+    )
     clear_filter = mo.ui.run_button(label="Clear filters")
     manual_panel = mo.vstack([
         manual_heading,
-        mo.hstack([status_filter, category_filter, due_filter, clear_filter], widths=[1, 1, 1, 1], wrap=True),
+        mo.hstack([status_filter, category_filter, due_filter, assignment_filter, clear_filter], widths=[1, 1, 1, 1, 1], wrap=True),
     ])
     mo.style(
         manual_panel,
@@ -70,7 +75,7 @@ def _(mo):
         padding="18px",
         margin="0 0 12px",
     )
-    return category_filter, clear_filter, due_filter, manual_heading, status_filter
+    return assignment_filter, category_filter, clear_filter, due_filter, manual_heading, status_filter
 
 
 @app.cell
@@ -93,6 +98,7 @@ def _(mo):
     prompt_paused = mo.ui.run_button(label="Paused projects")
     prompt_open = mo.ui.run_button(label="Open tasks in data pipeline projects")
     prompt_holiday = mo.ui.run_button(label="Tasks due on US holidays")
+    prompt_unassigned = mo.ui.run_button(label="Active projects with unassigned tasks")
     request_text = mo.ui.text_area(
         value="",
         label="Describe the projects and tasks you want",
@@ -103,7 +109,7 @@ def _(mo):
     ai_panel = mo.vstack([
         ai_heading,
         prompt_examples,
-        mo.hstack([prompt_active, prompt_paused, prompt_open, prompt_holiday], justify="start", gap=0.25, wrap=True),
+        mo.hstack([prompt_active, prompt_paused, prompt_open, prompt_holiday, prompt_unassigned], justify="start", gap=0.25, wrap=True),
         request_text,
         mo.hstack([ai_button, clear_ai], justify="start", gap=0.25, wrap=True),
     ])
@@ -115,14 +121,15 @@ def _(mo):
         padding="18px",
         margin="0 0 20px",
     )
-    return ai_button, ai_heading, clear_ai, prompt_active, prompt_examples, prompt_holiday, prompt_open, prompt_paused, request_text
+    return ai_button, ai_heading, clear_ai, prompt_active, prompt_examples, prompt_holiday, prompt_open, prompt_paused, prompt_unassigned, request_text
 
 
 @app.cell
-def _(ai_button, clear_ai, clear_filter, json, mo, os, prompt_active, prompt_holiday, prompt_open, prompt_paused, requests, request_text):
+def _(ai_button, clear_ai, clear_filter, json, mo, os, prompt_active, prompt_holiday, prompt_open, prompt_paused, prompt_unassigned, requests, request_text):
     ai_status = "all"
     ai_category = "all"
     ai_due = "all"
+    ai_assignment = "all"
     ai_state = "ready"
     ai_message = "Type a request, then select Apply AI request."
 
@@ -135,6 +142,8 @@ def _(ai_button, clear_ai, clear_filter, json, mo, os, prompt_active, prompt_hol
         request = "Show open tasks in data pipeline projects"
     elif prompt_holiday.value:
         request = "Show tasks due on a US public holiday"
+    elif prompt_unassigned.value:
+        request = "Show active projects with unassigned tasks"
 
     if clear_filter.value:
         ai_state = "ready"
@@ -142,17 +151,18 @@ def _(ai_button, clear_ai, clear_filter, json, mo, os, prompt_active, prompt_hol
     elif clear_ai.value:
         ai_state = "ready"
         ai_message = "Manual filters are active."
-    elif ai_button.value or prompt_active.value or prompt_paused.value or prompt_open.value:
+    elif ai_button.value or prompt_active.value or prompt_paused.value or prompt_open.value or prompt_holiday.value or prompt_unassigned.value:
         api_key = os.getenv("OPENROUTER_API_KEY")
         if not api_key:
             ai_state = "error"
             ai_message = "The AI is unavailable because OPENROUTER_API_KEY is not configured. Use the manual filters instead."
         else:
             prompt = (
-                "Return only JSON with keys status, category, and due. "
+                "Return only JSON with keys status, category, due, and assignment. "
                 "status must be all, active, planned, paused, or done. "
                 "category must be all, LLM app, data pipeline, or internal tool. "
                 "due must be all, open, overdue, or holiday. "
+                "assignment must be all, assigned, or unassigned. "
                 "Use the user's words to choose values. "
                 "Request: " + request
             )
@@ -185,6 +195,7 @@ def _(ai_button, clear_ai, clear_filter, json, mo, os, prompt_active, prompt_hol
                 status_options = ["all", "active", "planned", "paused", "done"]
                 category_options = ["all", "LLM app", "data pipeline", "internal tool"]
                 due_options = ["all", "open", "overdue", "holiday"]
+                assignment_options = ["all", "assigned", "unassigned"]
 
                 if parsed.get("status") in status_options:
                     ai_status = parsed["status"]
@@ -192,13 +203,16 @@ def _(ai_button, clear_ai, clear_filter, json, mo, os, prompt_active, prompt_hol
                     ai_category = parsed["category"]
                 if parsed.get("due") in due_options:
                     ai_due = parsed["due"]
+                if parsed.get("assignment") in assignment_options:
+                    ai_assignment = parsed["assignment"]
 
                 ai_state = "success"
                 ai_message = (
                     "AI found: "
                     + ai_status + " status, "
                     + ai_category + " category, "
-                    + ai_due + " tasks. These filters are now applied."
+                    + ai_due + " tasks, "
+                    + ai_assignment + " assignment. These filters are now applied."
                 )
             except (requests.RequestException, KeyError, json.JSONDecodeError, ValueError):
                 ai_state = "error"
@@ -212,25 +226,28 @@ def _(ai_button, clear_ai, clear_filter, json, mo, os, prompt_active, prompt_hol
         ai_output = mo.callout(mo.md(ai_message), kind="neutral")
 
     ai_output
-    return ai_category, ai_due, ai_message, ai_status, ai_state
+    return ai_assignment, ai_category, ai_due, ai_message, ai_status, ai_state
 
 
 @app.cell
-def _(ai_category, ai_due, ai_state, ai_status, category_filter, clear_filter, due_filter, status_filter):
+def _(ai_assignment, ai_category, ai_due, ai_state, ai_status, assignment_filter, category_filter, clear_filter, due_filter, status_filter):
     if clear_filter.value:
         status_value = "all"
         category_value = "all"
         due_value = "all"
+        assignment_value = "all"
     elif ai_state == "success":
         status_value = ai_status
         category_value = ai_category
         due_value = ai_due
+        assignment_value = ai_assignment
     else:
         status_value = status_filter.value
         category_value = category_filter.value
         due_value = due_filter.value
+        assignment_value = assignment_filter.value
 
-    return category_value, due_value, status_value
+    return assignment_value, category_value, due_value, status_value
 
 
 @app.cell
@@ -253,7 +270,7 @@ def _(mo):
 
 
 @app.cell
-def _(category_value, database, due_value, run_query, status_value):
+def _(assignment_value, category_value, database, due_value, run_query, status_value):
     task_sql = """
         SELECT
             t.task_id,
@@ -262,7 +279,7 @@ def _(category_value, database, due_value, run_query, status_value):
             p.category AS project_category,
             t.description,
             t.assigned_to,
-            per.first_name || ' ' || per.last_name AS assignee,
+            coalesce(per.first_name || ' ' || per.last_name, 'Unassigned') AS assignee,
             t.due_date,
             t.completed_date,
             h.holiday_name
@@ -284,6 +301,10 @@ def _(category_value, database, due_value, run_query, status_value):
     if category_value != "all":
         task_sql = task_sql + " AND p.category = ?"
         task_parameters.append(category_value)
+    if assignment_value == "assigned":
+        task_sql = task_sql + " AND t.assigned_to IS NOT NULL"
+    if assignment_value == "unassigned":
+        task_sql = task_sql + " AND t.assigned_to IS NULL"
     if due_value == "open":
         task_sql = task_sql + " AND t.completed_date IS NULL"
     if due_value == "overdue":
@@ -298,7 +319,7 @@ def _(category_value, database, due_value, run_query, status_value):
 
 
 @app.cell
-def _(category_value, due_value, run_query, status_value):
+def _(assignment_value, category_value, due_value, run_query, status_value):
     chart_sql = """
         SELECT
             p.name AS project_name,
@@ -321,6 +342,10 @@ def _(category_value, due_value, run_query, status_value):
     if category_value != "all":
         chart_sql = chart_sql + " AND p.category = ?"
         chart_parameters.append(category_value)
+    if assignment_value == "assigned":
+        chart_sql = chart_sql + " AND t.assigned_to IS NOT NULL"
+    if assignment_value == "unassigned":
+        chart_sql = chart_sql + " AND t.assigned_to IS NULL"
     if due_value == "open":
         chart_sql = chart_sql + " AND t.completed_date IS NULL"
     if due_value == "overdue":
@@ -382,7 +407,7 @@ def _(mo, task_rows):
 
 
 @app.cell
-def _(category_value, due_value, mo, run_query, status_value):
+def _(assignment_value, category_value, due_value, mo, run_query, status_value):
     before_join = run_query("SELECT count(*) AS rows FROM tasks").item()
 
     count_sql = """
@@ -405,6 +430,10 @@ def _(category_value, due_value, mo, run_query, status_value):
     if category_value != "all":
         count_sql = count_sql + " AND p.category = ?"
         count_parameters.append(category_value)
+    if assignment_value == "assigned":
+        count_sql = count_sql + " AND t.assigned_to IS NOT NULL"
+    if assignment_value == "unassigned":
+        count_sql = count_sql + " AND t.assigned_to IS NULL"
     if due_value == "open":
         count_sql = count_sql + " AND t.completed_date IS NULL"
     if due_value == "overdue":
@@ -425,7 +454,7 @@ def _(category_value, due_value, mo, run_query, status_value):
 
 
 @app.cell
-def _(category_value, due_value, run_query, status_value):
+def _(assignment_value, category_value, due_value, run_query, status_value):
     verification_sql = """
         SELECT t.task_id
         FROM tasks t
@@ -446,6 +475,10 @@ def _(category_value, due_value, run_query, status_value):
     if category_value != "all":
         verification_sql = verification_sql + " AND p.category = ?"
         verification_parameters.append(category_value)
+    if assignment_value == "assigned":
+        verification_sql = verification_sql + " AND t.assigned_to IS NOT NULL"
+    if assignment_value == "unassigned":
+        verification_sql = verification_sql + " AND t.assigned_to IS NULL"
     if due_value == "open":
         verification_sql = verification_sql + " AND t.completed_date IS NULL"
     if due_value == "overdue":
