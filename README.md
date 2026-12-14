@@ -16,19 +16,35 @@ Live product: https://babsonai-final-project.onrender.com/
 
 Walkthrough video: Link to be added before submission.
 
-1. Open this folder in a terminal.
-2. Run `uv sync`.
-3. Run `uv run python db/download_holidays.py` to refresh the real US holiday table.
-4. Run `uv run python db/build.py` to rebuild `db/database.duckdb`.
-5. Run `uv run marimo run app.py --host 0.0.0.0 --port 2718 --headless`.
+Open the live link in a browser to use the product without installing anything. To run it on your computer instead:
 
-Choose a project status, project category, and task condition. You can also type a request and select "Apply AI request". The app is for project managers and team leads who need to review workloads, open tasks, due dates, and public holidays without writing SQL.
+1. Open the repository folder in a terminal.
+2. Run `uv sync`.
+3. Run `uv run python db/download_holidays.py` to download the US holiday source file.
+4. Run `uv run python db/build.py` to rebuild `db/database.duckdb` from the CSV files.
+5. Run `uv run marimo run app.py --host 127.0.0.1 --port 2718 --headless`, then open the local address printed in the terminal.
+
+### Filter manually
+
+In **Manual filters**, choose a project status (`all`, `active`, `planned`, `paused`, or `done`), a category (`all`, `LLM app`, `data pipeline`, or `internal tool`), and a task condition (`all`, `open`, or `overdue`). `Open` means the task has no completion date. `Overdue` means it is still open and its due date is before November 8, 2026, the database's as-of date. Each choice filters the chart and task table. Select **Clear filters** to return the results to the unfiltered answer.
+
+### Ask with AI
+
+Click one of the example requests to send it to OpenRouter and apply the returned filters immediately. For your own request, type a sentence in the text box and select **Apply AI request**. For example, ask for active LLM projects with overdue tasks, paused projects, or open tasks in data pipeline projects. The AI translates the sentence into a status, category, and task condition; the app checks those values and uses them as SQL parameters. **Return to manual filters** stops using the AI result and uses the dropdown choices again. If AI is unavailable, the status message explains why and manual filters still work.
+
+### Read the results
+
+The chart counts matching tasks per project and shows up to the eight projects with the most matching tasks. Hover over a bar to see its project name and count. The task table below shows up to 200 task rows; use its search, sort, and pagination controls to inspect them. On narrower screens, scroll the table horizontally to see its remaining columns. One row represents one task, with its project, optional assignee, due and completion dates, and a holiday name when its due date matches the holiday table. If there are no matching tasks, the result table is empty and the chart has no bars.
+
+The join and answer checks appear below the results. They show how many task rows remain after joining and filtering, and compare the final SQL answer count with a Python loop.
 
 Set `OPENROUTER_API_KEY` in a local `.env` file or in the Render environment settings to enable the AI step. Never commit the key.
 
 ## The person who tried it
 
-This section is pending final external testing. The tester will be a person outside this course who works in or regularly interacts with project management. The trial will record whether they chose a status/category, tried an overdue-task filter, used the AI request, and understood the resulting table and chart. Their exact role, actions, and request will be added after the test.
+**Simulated practice scenario, not an actual external test:** Imagine a project manager outside the course who wants to review paused work. They open the dashboard, click **Paused projects**, and see the resulting task rows and chart; in the current data that example returns 42 tasks. They then use **Clear filters** to return to the full result. Their request in this practice scenario is: “Show me the tasks on paused projects.”
+
+No external person has been represented as having tried the product. Before submission, replace this simulation with the real tester's role, what they did, the request they made, and what you changed in response.
 
 ## How I know these numbers are right
 
