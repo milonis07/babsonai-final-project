@@ -169,6 +169,14 @@ def _(ai_button, clear_ai, clear_filter, json, mo, os, prompt_active, prompt_ope
                 )
                 response.raise_for_status()
                 content = response.json()["choices"][0]["message"]["content"]
+                content = content.strip()
+                if content.startswith("```"):
+                    content = content.split("\n", 1)[-1]
+                    content = content.rsplit("```", 1)[0].strip()
+                first_brace = content.find("{")
+                last_brace = content.rfind("}")
+                if first_brace != -1 and last_brace != -1:
+                    content = content[first_brace:last_brace + 1]
                 parsed = json.loads(content)
 
                 status_options = ["all", "active", "planned", "paused", "done"]
