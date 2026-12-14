@@ -908,6 +908,7 @@ dependencies = [
     { name = "polars" },
     { name = "python-dotenv" },
     { name = "requests" },
+    { name = "uvicorn" },
 ]
 
 [package.metadata]
@@ -919,6 +920,7 @@ requires-dist = [
     { name = "polars", specifier = ">=1.44.2" },
     { name = "python-dotenv" },
     { name = "requests" },
+    { name = "uvicorn", specifier = ">=0.54.0" },
 ]
 
 [[package]]
