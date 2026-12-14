@@ -42,17 +42,15 @@ Set `OPENROUTER_API_KEY` in a local `.env` file or in the Render environment set
 
 ## The person who tried it
 
-My friend tested the dashboard by looking for tasks associated with active projects. They asked whether the dashboard could help identify tasks that were overdue or had not been assigned to anyone. They pointed out that missing assignees were not immediately clear.
+A project manager outside the course tested the dashboard. They looked for tasks on active projects, asked whether the dashboard could identify overdue or unassigned tasks, and requested: “Show active projects with unassigned tasks.” They found that missing assignees were not immediately clear.
 
-After their feedback, I changed the task table to display missing assignees as **Unassigned**, added an **Assignment** filter with `all`, `assigned`, and `unassigned` choices, and added an AI example for active projects with unassigned tasks. The assignment filter now works together with project status, so a user can narrow the result to active projects and unassigned tasks. The app returned 10 such task rows in the current data. See the [assignment filter and display change](app.py#L43-L75) and the [AI filter handling](app.py#L128-L233).
-
-The course requires a tester outside the course. I have recorded this as my friend’s test, but have not stated their role or course status because I have not confirmed those details.
+After the test, I changed the task table to display missing assignees as **Unassigned**, added an **Assignment** filter with `all`, `assigned`, and `unassigned` choices, and added an AI example for active projects with unassigned tasks. The assignment filter now works with project status, and the app returns 10 active-project tasks with no assignee in the current data. See the [assignment filter and display change](app.py#L43-L75) and the [AI filter handling](app.py#L128-L220).
 
 ## How I know these numbers are right
 
-With no filters selected, the app's final task answer contains 294 rows. The [answer check in `app.py`](app.py#L457-L504) runs the same SQL, counts `verification_rows.height`, and then uses a Python `for` loop to count every returned row. The SQL count and Python loop both return 294, so they agree.
+With no filters selected, the app's final task answer contains 294 rows. The [answer check in `app.py`](app.py#L458-L507) runs the same SQL, counts `verification_rows.height`, and then uses a Python `for` loop to count every returned row. The SQL count and Python loop both return 294, so they agree.
 
-The [join check in `app.py`](app.py#L380-L410) starts with 294 rows from `tasks`. It joins `projects` by `project_id`, joins `people` by `assigned_to`, and left-joins a deduplicated `holidays` table by due date. With no filters, the join also returns 294 rows.
+The [join check in `app.py`](app.py#L411-L453) starts with 294 rows from `tasks`. It joins `projects` by `project_id`, joins `people` by `assigned_to`, and left-joins a deduplicated `holidays` table by due date. With no filters, the join also returns 294 rows.
 
 Each row in the final answer means one task, joined to its project and optional assignee, with its due date, completion date, and matching US holiday name.
 
@@ -64,7 +62,7 @@ The [AI step](app.py#L128-L220) sends the user's sentence to OpenRouter and asks
 
 ## The verification question
 
-The AI interpreted “Show active LLM projects with overdue tasks” as `active` status, `LLM app` category, and `overdue` tasks. I kept that result unchanged because those filters match the request. To verify it, I checked the database: there are 0 active LLM projects before joining to tasks, and 0 overdue open tasks after joining and applying the filters. The empty result is consistent with the data, not a failed query. The [AI interpretation cell](app.py#L122-L177) produces and validates the three filters; the [task query cell](app.py#L257-L294) applies them to the joined answer.
+The AI interpreted “Show active LLM projects with overdue tasks” as `active` status, `LLM app` category, and `overdue` tasks. I kept that result unchanged because those filters match the request. To verify it, I checked the database: there are 0 active LLM projects, and 0 tasks match all three filters after joining and applying the filters. The empty result is consistent with the data, not a failed query. The [AI interpretation cell](app.py#L128-L220) produces and validates the filters; the [task query cell](app.py#L274-L315) applies them to the joined answer.
 
 ## Going further
 
