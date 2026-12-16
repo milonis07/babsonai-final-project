@@ -388,6 +388,90 @@ def _(alt, chart_rows, mo):
 
 
 @app.cell
+def _(alt, mo, pl, task_rows):
+    shown_tasks = task_rows.height
+    open_tasks = 0
+    unassigned_tasks = 0
+    holiday_tasks = 0
+    for _task_row in task_rows.iter_rows(named=True):
+        if _task_row["completed_date"] is None:
+            open_tasks = open_tasks + 1
+        if _task_row["assigned_to"] is None:
+            unassigned_tasks = unassigned_tasks + 1
+        if _task_row["holiday_name"] is not None:
+            holiday_tasks = holiday_tasks + 1
+
+    shown_card = mo.vstack([mo.md(f"### {shown_tasks}"), mo.md("Tasks shown")])
+    open_card = mo.vstack([mo.md(f"### {open_tasks}"), mo.md("Still open")])
+    unassigned_card = mo.vstack([mo.md(f"### {unassigned_tasks}"), mo.md("Unassigned")])
+    holiday_card = mo.vstack([mo.md(f"### {holiday_tasks}"), mo.md("Due on holidays")])
+    summary = mo.hstack(
+        [shown_card, open_card, unassigned_card, holiday_card],
+        widths=[1, 1, 1, 1],
+        wrap=True,
+    )
+    summary = mo.style(
+        summary,
+        background="#ffffff",
+        border="1px solid #dbe2de",
+        border_radius="8px",
+        padding="14px",
+        margin="0 0 12px",
+    )
+
+    completion_rows = (
+        task_rows.with_columns(
+            pl.when(pl.col("completed_date").is_null())
+            .then(pl.lit("Open"))
+            .otherwise(pl.lit("Completed"))
+            .alias("task_status")
+        )
+        .group_by("task_status")
+        .agg(pl.len().alias("tasks"))
+    )
+    if completion_rows.is_empty():
+        completion_content = mo.callout(
+            mo.md("No tasks match the current filters."),
+            kind="neutral",
+        )
+    else:
+        completion_chart = alt.Chart(completion_rows).mark_bar().encode(
+            x=alt.X("tasks:Q", title="Tasks", axis=alt.Axis(tickMinStep=1)),
+            y=alt.Y("task_status:N", title=None, sort=["Open", "Completed"]),
+            color=alt.Color(
+                "task_status:N",
+                title=None,
+                scale=alt.Scale(
+                    domain=["Open", "Completed"],
+                    range=["#d69d42", "#17795c"],
+                ),
+                legend=None,
+            ),
+            tooltip=[
+                alt.Tooltip("task_status:N", title="Status"),
+                alt.Tooltip("tasks:Q", title="Tasks"),
+            ],
+        ).properties(height=120, width="container").configure_view(stroke=None)
+        completion_content = completion_chart
+
+    completion_panel = mo.vstack([
+        mo.md("## Task completion status"),
+        mo.md("Counts reflect the rows currently shown in the table (up to 200)."),
+        completion_content,
+    ])
+    completion_panel = mo.style(
+        completion_panel,
+        background="#ffffff",
+        border="1px solid #dbe2de",
+        border_radius="8px",
+        padding="16px 18px",
+        margin="0 0 12px",
+    )
+    mo.vstack([summary, completion_panel])
+    return
+
+
+@app.cell
 def _(mo, task_rows):
     table_panel = mo.vstack([
         mo.md("## Matching tasks"),
