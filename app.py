@@ -388,6 +388,93 @@ def _(alt, chart_rows, mo):
 
 
 @app.cell
+def _(alt, assignment_value, category_value, due_value, mo, run_query, status_value):
+    deadline_sql = """
+        SELECT
+            date_trunc('month', t.due_date)::DATE AS due_month,
+            CASE
+                WHEN t.completed_date IS NULL THEN 'Open'
+                ELSE 'Completed'
+            END AS task_status,
+            count(*) AS task_count
+        FROM tasks t
+        JOIN projects p ON p.project_id = t.project_id
+        LEFT JOIN (
+            SELECT date, min(name) AS holiday_name
+            FROM holidays
+            GROUP BY date
+        ) h ON h.date = t.due_date
+        WHERE 1 = 1
+    """
+    deadline_parameters = []
+
+    if status_value != "all":
+        deadline_sql = deadline_sql + " AND p.status = ?"
+        deadline_parameters.append(status_value)
+    if category_value != "all":
+        deadline_sql = deadline_sql + " AND p.category = ?"
+        deadline_parameters.append(category_value)
+    if assignment_value == "assigned":
+        deadline_sql = deadline_sql + " AND t.assigned_to IS NOT NULL"
+    if assignment_value == "unassigned":
+        deadline_sql = deadline_sql + " AND t.assigned_to IS NULL"
+    if due_value == "open":
+        deadline_sql = deadline_sql + " AND t.completed_date IS NULL"
+    if due_value == "overdue":
+        deadline_sql = deadline_sql + " AND t.completed_date IS NULL AND t.due_date < DATE '2026-11-08'"
+    if due_value == "holiday":
+        deadline_sql = deadline_sql + " AND h.holiday_name IS NOT NULL"
+
+    deadline_sql = deadline_sql + " GROUP BY due_month, task_status ORDER BY due_month, task_status"
+    deadline_rows = run_query(deadline_sql, deadline_parameters)
+
+    if deadline_rows.is_empty():
+        deadline_content = mo.callout(
+            mo.md("No matching tasks to chart."),
+            kind="neutral",
+        )
+    else:
+        deadline_chart = alt.Chart(deadline_rows).mark_bar().encode(
+            x=alt.X(
+                "due_month:T",
+                timeUnit="yearmonth",
+                title="Due month",
+                axis=alt.Axis(format="%b %Y"),
+            ),
+            y=alt.Y("task_count:Q", title="Tasks", stack="zero"),
+            color=alt.Color(
+                "task_status:N",
+                title=None,
+                scale=alt.Scale(
+                    domain=["Open", "Completed"],
+                    range=["#d69d42", "#17795c"],
+                ),
+            ),
+            tooltip=[
+                alt.Tooltip("due_month:T", timeUnit="yearmonth", title="Due month"),
+                alt.Tooltip("task_status:N", title="Status"),
+                alt.Tooltip("task_count:Q", title="Tasks"),
+            ],
+        ).properties(height=180, width="container").configure_view(stroke=None)
+        deadline_content = deadline_chart
+
+    deadline_panel = mo.vstack([
+        mo.md("## Tasks due by month"),
+        mo.md("Counts include all matching tasks, split by whether each task is open or completed."),
+        deadline_content,
+    ])
+    mo.style(
+        deadline_panel,
+        background="#ffffff",
+        border="1px solid #dbe2de",
+        border_radius="8px",
+        padding="16px 18px",
+        margin="0 0 12px",
+    )
+    return
+
+
+@app.cell
 def _(alt, mo, pl, task_rows):
     shown_tasks = task_rows.height
     open_tasks = 0

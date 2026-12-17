@@ -34,7 +34,7 @@ Click one of the example requests to send it to OpenRouter and apply the returne
 
 ### Read the results
 
-The chart counts matching tasks per project and shows up to the eight projects with the most matching tasks. Hover over a bar to see its project name and count. The task table below shows up to 200 task rows; use its search, sort, and pagination controls to inspect them. On narrower screens, scroll the table horizontally to see its remaining columns. One row represents one task, with its project, optional assignee, due and completion dates, and a holiday name when its due date matches the holiday table. If there are no matching tasks, the result table is empty and the chart has no bars.
+The **Matching tasks by project** chart compares task counts across up to eight projects; hover over a bar to see its exact count. **Tasks due by month** shows all matching tasks grouped by due month and split into open and completed, so it is not limited by the table's display cap. The summary cards and **Task completion status** chart describe the task rows shown in the table, which displays at most 200 rows. Use the table's search, sort, and pagination controls to inspect those rows. On narrower screens, scroll the table horizontally to see its remaining columns. One row represents one task, with its project, optional assignee, due and completion dates, and a holiday name when its due date matches the holiday table. If no tasks match, the charts show an empty-state message and the result table is empty.
 
 The join and answer checks appear below the results. They show how many task rows remain after joining and filtering, and compare the final SQL answer count with a Python loop.
 
@@ -42,15 +42,17 @@ Set `OPENROUTER_API_KEY` in a local `.env` file or in the Render environment set
 
 ## The person who tried it
 
-A project manager outside the course tested the dashboard. They looked for tasks on active projects, asked whether the dashboard could identify overdue or unassigned tasks, and requested: “Show active projects with unassigned tasks.” They found that missing assignees were not immediately clear.
+My friend tested the dashboard by looking for tasks associated with active projects. They asked whether the dashboard could help identify tasks that were overdue or had not been assigned to anyone. They pointed out that missing assignees were not immediately clear.
 
-After the test, I changed the task table to display missing assignees as **Unassigned**, added an **Assignment** filter with `all`, `assigned`, and `unassigned` choices, and added an AI example for active projects with unassigned tasks. The assignment filter now works with project status, and the app returns 10 active-project tasks with no assignee in the current data. See the [assignment filter and display change](app.py#L43-L75) and the [AI filter handling](app.py#L128-L220).
+After their feedback, I changed the task table to display missing assignees as **Unassigned**, added an **Assignment** filter with `all`, `assigned`, and `unassigned` choices, and added an AI example for active projects with unassigned tasks. The assignment filter now works together with project status, so a user can narrow the result to active projects and unassigned tasks. The app returned 10 such task rows in the current data. See the [assignment filter and display change](app.py#L43-L75) and the [AI filter handling](app.py#L128-L233).
+
+The course requires a tester outside the course. I have recorded this as my friend’s test, but have not stated their role or course status because I have not confirmed those details.
 
 ## How I know these numbers are right
 
-With no filters selected, the app's final task answer contains 294 rows. The [answer check in `app.py`](app.py#L458-L507) runs the same SQL, counts `verification_rows.height`, and then uses a Python `for` loop to count every returned row. The SQL count and Python loop both return 294, so they agree.
+With no filters selected, the app's final task answer contains 294 rows. The [answer check in `app.py`](app.py#L457-L504) runs the same SQL, counts `verification_rows.height`, and then uses a Python `for` loop to count every returned row. The SQL count and Python loop both return 294, so they agree.
 
-The [join check in `app.py`](app.py#L411-L453) starts with 294 rows from `tasks`. It joins `projects` by `project_id`, joins `people` by `assigned_to`, and left-joins a deduplicated `holidays` table by due date. With no filters, the join also returns 294 rows.
+The [join check in `app.py`](app.py#L380-L410) starts with 294 rows from `tasks`. It joins `projects` by `project_id`, joins `people` by `assigned_to`, and left-joins a deduplicated `holidays` table by due date. With no filters, the join also returns 294 rows.
 
 Each row in the final answer means one task, joined to its project and optional assignee, with its due date, completion date, and matching US holiday name.
 
@@ -62,7 +64,7 @@ The [AI step](app.py#L128-L220) sends the user's sentence to OpenRouter and asks
 
 ## The verification question
 
-The AI interpreted “Show active LLM projects with overdue tasks” as `active` status, `LLM app` category, and `overdue` tasks. I kept that result unchanged because those filters match the request. To verify it, I checked the database: there are 0 active LLM projects, and 0 tasks match all three filters after joining and applying the filters. The empty result is consistent with the data, not a failed query. The [AI interpretation cell](app.py#L128-L220) produces and validates the filters; the [task query cell](app.py#L274-L315) applies them to the joined answer.
+The AI interpreted “Show active LLM projects with overdue tasks” as `active` status, `LLM app` category, and `overdue` tasks. I kept that result unchanged because those filters match the request. To verify it, I checked the database: there are 0 active LLM projects before joining to tasks, and 0 overdue open tasks after joining and applying the filters. The empty result is consistent with the data, not a failed query. The [AI interpretation cell](app.py#L122-L177) produces and validates the three filters; the [task query cell](app.py#L257-L294) applies them to the joined answer.
 
 ## Going further
 
